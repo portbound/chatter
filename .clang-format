@@ -1,0 +1,8 @@
+BasedOnStyle: Google
+AllowShortFunctionsOnASingleLine: None
+IndentWidth: 4
+UseTab: Never
+AlignConsecutiveDeclarations: Consecutive
+AlignConsecutiveAssignments: Consecutive
+AlignConsecutiveMacros: Consecutive
+AlignTrailingComments: true

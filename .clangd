@@ -1,0 +1,5 @@
+Diagnostics:
+  ClangTidy:
+    Add: [modernize*, bugprone*]
+CompileFlags:
+    Add: [-xc, -std=c11]
