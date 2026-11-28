@@ -11,25 +11,18 @@
 #define PORT    "5000"
 #define BACKLOG 20
 
-int main(void) {
-    struct addrinfo hints = {0};
-    hints.ai_family       = AF_UNSPEC;
-    hints.ai_socktype     = SOCK_STREAM;
-    // hints.ai_flags        = AI_PASSIVE;
-
+struct server {
+    int              listen_fd;
     struct addrinfo* addrs;
+};
+
+int server_listen(struct server* s) {
     struct addrinfo* addr;
 
-    int status = getaddrinfo(NULL, PORT, &hints, &addrs);
-    if (status != 0) {
-        fprintf(stderr, "getaddrinfo: %s\n", gai_strerror(status));
-        return 1;
-    }
-
-    int sockfd;
-    for (addr = addrs; addr != NULL; addr = addrs->ai_next) {
-        sockfd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
-        if (sockfd == -1) {
+    for (addr = s->addrs; addr != NULL; addr = s->addrs->ai_next) {
+        s->listen_fd =
+            socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
+        if (s->listen_fd == -1) {
             perror("server: socket");
             continue;
         }
@@ -37,14 +30,14 @@ int main(void) {
         // TODO
         // Revisit setsockopt - what do?
         int yes = 1;
-        if (setsockopt(sockfd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(int)) ==
-            -1) {
+        if (setsockopt(s->listen_fd, SOL_SOCKET, SO_REUSEADDR, &yes,
+                       sizeof(int)) == -1) {
             perror("setsockopt");
             exit(1);
         }
 
-        if (bind(sockfd, addr->ai_addr, addr->ai_addrlen) == -1) {
-            close(sockfd);
+        if (bind(s->listen_fd, addr->ai_addr, addr->ai_addrlen) == -1) {
+            close(s->listen_fd);
             perror("server: bind");
             continue;
         }
@@ -52,20 +45,59 @@ int main(void) {
         break;
     }
 
-    freeaddrinfo(addrs);
-
     if (addr == NULL) {
         fprintf(stderr, "server: failed to bind\n");
         exit(1);
     }
 
-    if (listen(sockfd, BACKLOG) == -1) {
+    freeaddrinfo(s->addrs);
+
+    if (listen(s->listen_fd, BACKLOG) == -1) {
         perror("listen");
         exit(1);
     }
 
+    return 0;
+}
+
+int main(void) {
+    struct addrinfo hints = {0};
+    hints.ai_family       = AF_UNSPEC;
+    hints.ai_socktype     = SOCK_STREAM;
+    // hints.ai_flags        = AI_PASSIVE;
+
+    struct addrinfo* addrs;
+
+    int status = getaddrinfo(NULL, PORT, &hints, &addrs);
+    if (status != 0) {
+        fprintf(stderr, "getaddrinfo: %s\n", gai_strerror(status));
+        exit(1);
+    }
+
+    struct server s = {
+        .listen_fd = 0,
+        .addrs     = addrs,
+    };
+
+    if (server_listen(&s) == -1) {
+        fprintf(stderr, "server_listen failed\n");
+        exit(1);
+    }
+
     while (1) {
-        // accept incoming conns
+        int                conn_fd;
+        struct sockaddr_in client_addr;
+        socklen_t          client_len = sizeof(client_addr);
+
+        conn_fd =
+            accept(s.listen_fd, (struct sockaddr*)&client_addr, &client_len);
+        if (conn_fd == -1) {
+            perror("accept");
+            exit(1);
+        }
+
+        // now we're accepting  connections...
+        // I think from here
     }
 
     return 0;
